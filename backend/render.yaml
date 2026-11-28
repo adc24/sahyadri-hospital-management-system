@@ -1,0 +1,32 @@
+# Render Blueprint for the Sahyadri API (FastAPI).
+# Database: Aiven for MySQL (Render does not host MySQL).
+# On start the API applies database migrations and creates the 10-doctor directory if missing.
+services:
+  - type: web
+    name: sahyadri-hospital-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT --no-access-log
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL_CA
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: DOCTOR_INITIAL_PASSWORD
+        sync: false
+      - key: ADMIN_MOBILE
+        sync: false
+      - key: ADMIN_INITIAL_PASSWORD
+        sync: false

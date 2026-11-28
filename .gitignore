@@ -1,0 +1,16 @@
+node_modules/
+dist/
+artifacts/
+test-results/
+playwright-report/
+*.local
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.pem
+*.key
+.ruff_cache/

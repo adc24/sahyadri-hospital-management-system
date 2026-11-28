@@ -1,0 +1,25 @@
+# Optional: local MySQL 8.4 for development.
+#   1. Put LOCAL_DB_PASSWORD=<any strong password> in the root .env file
+#   2. docker compose up -d
+#   3. Use DATABASE_URL=mysql+pymysql://sahyadri:<same password>@127.0.0.1:3306/sahyadri?charset=utf8mb4
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: sahyadri
+      MYSQL_USER: sahyadri
+      MYSQL_PASSWORD: ${LOCAL_DB_PASSWORD:?Set LOCAL_DB_PASSWORD in the root .env file}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--sql-require-primary-key=ON"]
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - sahyadri-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u sahyadri -p\"$${MYSQL_PASSWORD}\" --silent"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  sahyadri-mysql:

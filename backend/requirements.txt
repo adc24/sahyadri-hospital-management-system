@@ -1,0 +1,16 @@
+# Tested versions. Render installs these with: pip install -r requirements.txt
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+SQLAlchemy==2.0.58
+alembic==1.20.1
+PyMySQL[rsa]==1.2.4
+pydantic[email]==2.14.4
+pydantic-settings==2.16.3
+PyJWT==2.15.1
+pwdlib[argon2]==0.4.2
+httpx==0.29.0
+reportlab==4.5.1
+tzdata==2026.6
+# Test-only
+pytest==9.2.0
+pypdf==7.2.0
