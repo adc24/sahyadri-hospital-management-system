@@ -1,6 +1,11 @@
-import secrets
-from datetime import date, datetime, time, timedelta
 
+import hashlib
+import hmac
+import secrets
+from datetime import date, datetime, time, timedelta, timezone
+from uuid import uuid4
+
+import jwt
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -8,6 +13,7 @@ from sqlalchemy.orm import lazyload, raiseload
 
 from ..auth import (
     Actor,
+    ISSUER,
     PATIENT_COOKIE,
     PatientActor,
     browser_cookie,
@@ -19,11 +25,14 @@ from ..database import Config, DB
 from ..models import (
     Appointment,
     AppointmentChange,
+    AuthSession,
     ConsultationNote,
     Doctor,
     Notification,
     Patient,
+    PatientLoginCode,
     Prescription,
+    utcnow,
 )
 from ..schemas import (
     IST,
@@ -36,6 +45,7 @@ from ..schemas import (
     Page,
     PageRequest,
     PatientAccess,
+    PatientOTPVerify,
     PatientSummary,
     Registration,
     VisitSearch,
@@ -43,7 +53,11 @@ from ..schemas import (
     today,
 )
 from ..services.documents import appointment_pdf
-from ..services.notifications import enqueue, notification_out
+from ..services.notifications import (
+    enqueue,
+    notification_out,
+    send_patient_login_otp,
+)
 from ..services.records import (
     appointment_out,
     appointment_summary,
@@ -61,6 +75,15 @@ from ..services.records import (
 
 router = APIRouter()
 PATIENT_COOKIE_AGE = 30 * 24 * 3600
+PATIENT_OTP_EXPIRY_MINUTES = 5
+PATIENT_OTP_RESEND_SECONDS = 60
+PATIENT_OTP_MAX_ATTEMPTS = 5
+
+
+def otp_hash(settings, patient_id, code):
+    secret = settings.secret_key.get_secret_value().encode()
+    value = f"patient-login:{patient_id}:{code}".encode()
+    return hmac.new(secret, value, hashlib.sha256).hexdigest()
 
 
 def active_doctor(db, doctor_id, lock=False):
@@ -147,7 +170,6 @@ def add_visit(db, settings, patient, doctor, data, *, is_new=False, actor=None):
         status="Scheduled",
     )
     db.add(visit)
-    # An explicit flush orders the foreign-key inserts even with disabled notification providers.
     try:
         db.flush()
     except IntegrityError:
@@ -266,22 +288,177 @@ def register(
     return booking_out(db, visit, access_key=key)
 
 
-@router.post("/patients/access", response_model=PatientSummary, tags=["Patients"])
-def patient_access(
-    data: PatientAccess, db: DB, settings: Config, request: Request, response: Response
+@router.post(
+    "/patients/access/request-otp",
+    tags=["Patients"],
+)
+def patient_request_otp(
+    data: PatientAccess,
+    db: DB,
+    settings: Config,
+    request: Request,
 ):
-    throttle(db, settings, request, "patient-access-ip", 45)
+    throttle(db, settings, request, "patient-otp-request-ip", 20)
+    throttle(
+        db,
+        settings,
+        request,
+        "patient-otp-request-identity",
+        5,
+        f"{data.patient_id}:{str(data.email).lower()}",
+    )
+
+    generic_response = {
+        "message": "If the details match, a verification code has been sent."
+    }
+
     patient = db.scalar(
         select(Patient).where(
             Patient.id == data.patient_id,
-            Patient.access_hash == key_hash(data.access_key),
+            func.lower(Patient.email) == str(data.email).lower(),
         )
     )
+
     if not patient:
-        raise HTTPException(401, "The patient ID or access key is incorrect.")
-    browser_cookie(
-        response, settings, PATIENT_COOKIE, data.access_key, PATIENT_COOKIE_AGE
+        return generic_response
+
+    now = utcnow()
+    existing = db.scalar(
+        select(PatientLoginCode)
+        .where(PatientLoginCode.patient_id == patient.id)
+        .with_for_update()
     )
+
+    if existing and existing.sent_at > now - timedelta(
+        seconds=PATIENT_OTP_RESEND_SECONDS
+    ):
+        return generic_response
+
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    expires_at = now + timedelta(minutes=PATIENT_OTP_EXPIRY_MINUTES)
+
+    if existing:
+        existing.code_hash = otp_hash(settings, patient.id, code)
+        existing.expires_at = expires_at
+        existing.attempts = 0
+        existing.sent_at = now
+    else:
+        db.add(
+            PatientLoginCode(
+                patient_id=patient.id,
+                code_hash=otp_hash(settings, patient.id, code),
+                expires_at=expires_at,
+                attempts=0,
+                sent_at=now,
+            )
+        )
+
+    db.commit()
+
+    try:
+        send_patient_login_otp(settings, patient.email, code)
+    except Exception:
+        db.query(PatientLoginCode).filter(
+            PatientLoginCode.patient_id == patient.id
+        ).delete(synchronize_session=False)
+        db.commit()
+        raise HTTPException(
+            503, "Unable to send a verification code right now. Please try again."
+        ) from None
+
+    return generic_response
+
+
+@router.post(
+    "/patients/access/verify-otp",
+    response_model=PatientSummary,
+    tags=["Patients"],
+)
+def patient_verify_otp(
+    data: PatientOTPVerify,
+    db: DB,
+    settings: Config,
+    response: Response,
+    request: Request,
+):
+    throttle(db, settings, request, "patient-otp-verify-ip", 30)
+    throttle(
+        db,
+        settings,
+        request,
+        "patient-otp-verify-identity",
+        10,
+        data.patient_id,
+    )
+
+    row = db.scalar(
+        select(PatientLoginCode)
+        .where(PatientLoginCode.patient_id == data.patient_id)
+        .with_for_update()
+    )
+
+    invalid_message = "The verification code is invalid or has expired."
+
+    if not row:
+        raise HTTPException(401, invalid_message)
+
+    now = utcnow()
+
+    if (
+        row.expires_at <= now
+        or row.attempts >= PATIENT_OTP_MAX_ATTEMPTS
+    ):
+        db.delete(row)
+        db.commit()
+        raise HTTPException(401, invalid_message)
+
+    expected_hash = otp_hash(settings, data.patient_id, data.code)
+
+    if not hmac.compare_digest(row.code_hash, expected_hash):
+        row.attempts += 1
+        if row.attempts >= PATIENT_OTP_MAX_ATTEMPTS:
+            db.delete(row)
+        db.commit()
+        raise HTTPException(401, invalid_message)
+
+    patient = db.get(Patient, data.patient_id)
+    if not patient:
+        db.delete(row)
+        db.commit()
+        raise HTTPException(401, invalid_message)
+
+    session_id = str(uuid4())
+    expires_at = now + timedelta(seconds=PATIENT_COOKIE_AGE)
+
+    db.add(
+        AuthSession(
+            id=session_id,
+            patient_id=patient.id,
+            doctor_id=None,
+            expires_at=expires_at,
+        )
+    )
+    db.delete(row)
+    db.commit()
+
+    issued_at = datetime.now(timezone.utc)
+    token = jwt.encode(
+        {
+            "sub": patient.id,
+            "jti": session_id,
+            "iat": issued_at,
+            "exp": issued_at + timedelta(seconds=PATIENT_COOKIE_AGE),
+            "iss": ISSUER,
+            "aud": "clinical-workspace",
+        },
+        settings.secret_key.get_secret_value(),
+        algorithm="HS256",
+    )
+
+    browser_cookie(
+        response, settings, PATIENT_COOKIE, token, PATIENT_COOKIE_AGE
+    )
+
     return PatientSummary(id=patient.id, name=patient.name)
 
 
@@ -381,7 +558,6 @@ def booking_pdf(
 
 
 def modify_visit(db, settings, visit, data=None, actor=None):
-    # Order locks consistently with booking and availability changes, then recheck status under lock.
     if data:
         doctor = active_doctor(db, visit.doctor_id, lock=True)
     locked = db.scalar(

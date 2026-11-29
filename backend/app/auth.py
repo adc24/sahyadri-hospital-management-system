@@ -153,19 +153,37 @@ def current_doctor(
 Actor = Annotated[Doctor, Depends(current_doctor)]
 
 
-def current_patient(db: DB, request: Request) -> Patient:
-    key = request.cookies.get(PATIENT_COOKIE, "")
+def current_patient(db: DB, settings: Config, request: Request) -> Patient:
+    token = request.cookies.get(PATIENT_COOKIE, "")
+    data = claims(token, settings)
+
+    # New OTP-based patient session.
+    if data:
+        patient = db.scalar(
+            select(Patient)
+            .join(AuthSession, AuthSession.patient_id == Patient.id)
+            .where(
+                AuthSession.id == data["jti"],
+                AuthSession.patient_id == data["sub"],
+                AuthSession.expires_at > utcnow(),
+            )
+        )
+        if patient:
+            return patient
+
+    # Backward compatibility with existing 43-character access keys.
     patient = (
-        db.scalar(select(Patient).where(Patient.access_hash == key_hash(key)))
-        if len(key) == 43
+        db.scalar(select(Patient).where(Patient.access_hash == key_hash(token)))
+        if len(token) == 43
         else None
     )
+
     if not patient:
         raise HTTPException(
-            401, "Use your patient ID and private access key to open your appointments."
+            401, "Please sign in using your patient ID and email verification code."
         )
-    return patient
 
+    return patient
 
 PatientActor = Annotated[Patient, Depends(current_patient)]
 

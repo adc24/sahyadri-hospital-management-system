@@ -1,3 +1,4 @@
+
 import logging
 import re
 from datetime import timedelta
@@ -188,6 +189,56 @@ def send(client, settings, channel, event, data, recipient, receipt_key):
             else ("unknown", None, "missing_receipt")
         )
     return "accepted", provider_id, None
+
+
+def send_patient_login_otp(settings, recipient: str, code: str):
+    """Send a patient login verification code through the existing Brevo account."""
+    if configure_channel(settings, "email") != "configured":
+        raise RuntimeError("Patient login email is not configured.")
+
+    hospital = escape(settings.hospital_name)
+    subject = "Your Sahyadri Hospital login verification code"
+
+    text = (
+        f"Your patient login verification code is {code}.\n\n"
+        "This code expires in 5 minutes. Do not share it with anyone.\n\n"
+        f"{settings.hospital_name}"
+    )
+
+    html = f"""
+    <!doctype html>
+    <html>
+    <body style="font-family:Arial,sans-serif;color:#173748;padding:24px">
+      <h2>{hospital}</h2>
+      <h3>Patient Login Verification</h3>
+      <p>Your verification code is:</p>
+      <h1 style="letter-spacing:8px">{code}</h1>
+      <p>This code expires in 5 minutes.</p>
+      <p>Do not share this code with anyone.</p>
+    </body>
+    </html>
+    """
+
+    with httpx.Client(
+        timeout=8,
+        follow_redirects=False,
+        trust_env=False,
+    ) as client:
+        response = client.post(
+            BREVO_URL,
+            headers={"api-key": settings.brevo_api_key.get_secret_value()},
+            json={
+                "sender": {
+                    "name": settings.hospital_name,
+                    "email": settings.email_from,
+                },
+                "to": [{"email": recipient}],
+                "subject": subject,
+                "textContent": text,
+                "htmlContent": html,
+            },
+        )
+        response.raise_for_status()
 
 
 def process_one(sessions, settings, client):

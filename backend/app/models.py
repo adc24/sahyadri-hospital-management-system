@@ -275,10 +275,28 @@ class Notification(Base, Timestamps):
 class AuthSession(Base, Timestamps):
     __tablename__ = "auth_sessions"
     __table_args__ = MYSQL
+
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    doctor_id: Mapped[str] = mapped_column(ForeignKey("doctors.id"), index=True)
+    doctor_id: Mapped[str | None] = mapped_column(
+        ForeignKey("doctors.id"), index=True, nullable=True
+    )
+    patient_id: Mapped[str | None] = mapped_column(
+        ForeignKey("patients.id"), index=True, nullable=True
+    )
     expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
 
+
+class PatientLoginCode(Base):
+    __tablename__ = "patient_login_codes"
+    __table_args__ = MYSQL
+
+    patient_id: Mapped[str] = mapped_column(
+        ForeignKey("patients.id", ondelete="CASCADE"), primary_key=True
+    )
+    code_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    sent_at: Mapped[datetime] = mapped_column(DateTime)
 
 class RateLimit(Base):
     __tablename__ = "rate_limits"

@@ -1,3 +1,4 @@
+
 from datetime import date, datetime, timedelta
 from typing import Annotated, Generic, Literal, TypeVar
 from zoneinfo import ZoneInfo
@@ -174,7 +175,12 @@ class Registration(Schema):
 
 class PatientAccess(Schema):
     patient_id: str = Field(min_length=6, max_length=40)
-    access_key: str = Field(pattern=r"^[a-zA-Z0-9_-]{43}$")
+    email: EmailStr
+
+
+class PatientOTPVerify(Schema):
+    patient_id: str = Field(min_length=6, max_length=40)
+    code: str = Field(pattern=r"^\d{6}$")
 
 
 class PatientSummary(Schema):
@@ -203,7 +209,7 @@ class AppointmentSummary(Schema):
     gender: str
     date: date
     time: str
-    status: Status
+    status: str
     fee: int
     created_at: datetime
 

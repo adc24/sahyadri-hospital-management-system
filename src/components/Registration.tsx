@@ -115,10 +115,12 @@ export default function Registration({
   );
   const doctor = availableDoctor ?? doctors.find((d) => d.id === form.doctorId);
   const slots = availableDoctor?.slots ?? [];
+
   const update = (field: keyof typeof form, value: string) => {
     setForm((previous) => ({ ...previous, [field]: value }));
     setError("");
   };
+
   const changeStep = (next: number) => {
     setStep(next);
     setError("");
@@ -130,27 +132,32 @@ export default function Registration({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
+
     if (step === 0) {
       if (form.name.trim().length < 2) {
         setError("Please enter the patient's full name.");
         return;
       }
+
       if (form.age === "" || Number(form.age) < 0 || Number(form.age) > 120) {
         setError(
           "Please enter a valid date of birth or age between 0 and 120.",
         );
         return;
       }
+
       changeStep(1);
     } else if (step === 1) {
       if (!doctor) {
         setError("Please choose a specialist to continue.");
         return;
       }
+
       if (!form.time || !slots.includes(form.time)) {
         setError("Please choose an available appointment time.");
         return;
       }
+
       changeStep(2);
     } else {
       if (!doctor || !slots.includes(form.time)) {
@@ -160,7 +167,9 @@ export default function Registration({
         );
         return;
       }
+
       if (!consent || submitting) return;
+
       const appointment: NewAppointment = {
         doctorId: doctor.id,
         date: form.date,
@@ -168,6 +177,7 @@ export default function Registration({
         reason: form.reason,
         quotedFee: doctor.fee,
       };
+
       const registration: RegistrationInput = {
         name: form.name,
         email: form.email,
@@ -181,13 +191,17 @@ export default function Registration({
           ? { dob: form.dob }
           : { age: Number(form.age) }),
       };
+
       setSubmitting(true);
+
       try {
         await wakeService();
+
         const booking = await api<Booking>(
           returning ? "/patients/access/appointments" : "/patients/register",
           { body: returning ? appointment : registration },
         );
+
         onBook(booking);
       } catch (error) {
         setError(errorMessage(error));
@@ -204,7 +218,7 @@ export default function Registration({
         {patient.error?.status === 401 ? (
           <EmptyState
             title="Returning patients"
-            message="Use your patient ID and booking access code to book another visit."
+            message="Sign in with your patient ID and registered email verification code to book another visit."
             action={
               <button
                 className="button button-primary"
@@ -232,6 +246,7 @@ export default function Registration({
           <ChevronRight size={14} />
           <span>Patient registration</span>
         </div>
+
         <div className="page-heading">
           <Eyebrow>YOUR NEXT STEP TO BETTER HEALTH</Eyebrow>
           <h1>Let's take care of you.</h1>
@@ -239,9 +254,11 @@ export default function Registration({
             A few details, the right specialist, and a time that works for you.
           </p>
         </div>
+
         <div className="registration-layout" id="registration-content">
           <div className="registration-main">
             <Stepper step={step} />
+
             <form className="registration-form" onSubmit={submit}>
               <motion.div
                 key={step}
@@ -260,6 +277,7 @@ export default function Registration({
                         <p>Mobile number and email address are required.</p>
                       </div>
                     </div>
+
                     <div className="form-fields">
                       <label className="field full-width">
                         Full name <span className="required">*</span>
@@ -273,6 +291,7 @@ export default function Registration({
                           onChange={(e) => update("name", e.target.value)}
                         />
                       </label>
+
                       <div className="birth-mode-row full-width">
                         <span>
                           Date of birth or age{" "}
@@ -298,6 +317,7 @@ export default function Registration({
                           </button>
                         </div>
                       </div>
+
                       {birthMode === "dob" ? (
                         <>
                           <label className="field">
@@ -319,6 +339,7 @@ export default function Registration({
                               }}
                             />
                           </label>
+
                           <label className="field">
                             Calculated age
                             <input
@@ -356,6 +377,7 @@ export default function Registration({
                               }}
                             />
                           </label>
+
                           <label className="field">
                             Estimated date of birth
                             <input
@@ -369,6 +391,7 @@ export default function Registration({
                           </label>
                         </>
                       )}
+
                       <label className="field">
                         Gender <span className="required">*</span>
                         <select
@@ -387,6 +410,7 @@ export default function Registration({
                           ))}
                         </select>
                       </label>
+
                       <label className="field">
                         Blood group <span className="optional">(optional)</span>
                         <select
@@ -410,7 +434,9 @@ export default function Registration({
                         </select>
                       </label>
                     </div>
+
                     <div className="form-divider" />
+
                     <div className="form-subheading">
                       <h3>How can we reach you?</h3>
                       <p>
@@ -418,6 +444,7 @@ export default function Registration({
                         are sent.
                       </p>
                     </div>
+
                     <div className="form-fields">
                       <label className="field">
                         Mobile number <span className="required">*</span>
@@ -439,6 +466,7 @@ export default function Registration({
                           />
                         </span>
                       </label>
+
                       <label className="field">
                         Email address <span className="required">*</span>
                         <input
@@ -451,6 +479,7 @@ export default function Registration({
                           placeholder="you@example.com"
                         />
                       </label>
+
                       <label className="field full-width">
                         Address <span className="required">*</span>
                         <textarea
@@ -464,6 +493,7 @@ export default function Registration({
                           onChange={(e) => update("address", e.target.value)}
                         />
                       </label>
+
                       <button
                         type="button"
                         className="text-link full-width"
@@ -475,6 +505,7 @@ export default function Registration({
                     </div>
                   </>
                 )}
+
                 {step === 1 && (
                   <>
                     <div className="form-section-title">
@@ -488,6 +519,7 @@ export default function Registration({
                         </p>
                       </div>
                     </div>
+
                     <div className="form-fields">
                       <label className="field full-width">
                         Choose a specialist <span className="required">*</span>
@@ -512,6 +544,7 @@ export default function Registration({
                         </select>
                       </label>
                     </div>
+
                     {doctor && (
                       <div className="selected-doctor">
                         <Avatar doctor={doctor} />
@@ -525,6 +558,7 @@ export default function Registration({
                         <BadgeCheck size={21} />
                       </div>
                     )}
+
                     <div className="date-selection-title">
                       <h3>Choose a date</h3>
                       <label>
@@ -546,6 +580,7 @@ export default function Registration({
                         />
                       </label>
                     </div>
+
                     <div className="date-options">
                       {Array.from({ length: 7 }, (_, index) =>
                         addDays(index),
@@ -578,6 +613,7 @@ export default function Registration({
                         </button>
                       ))}
                     </div>
+
                     {doctor ? (
                       <div className="time-selection">
                         <h3>
@@ -585,12 +621,14 @@ export default function Registration({
                           Available times{" "}
                           <span>{displayDate(form.date, true)}</span>
                         </h3>
+
                         <LoadStatus
                           loading={availability.loading}
                           error={availability.error?.message}
                           retry={availability.refresh}
                           label="Checking available times"
                         />
+
                         <div className="time-options">
                           {slots.map((time) => (
                             <button
@@ -605,6 +643,7 @@ export default function Registration({
                             </button>
                           ))}
                         </div>
+
                         {availability.data && !slots.length && (
                           <p className="inline-notice">
                             There are no available times on this date. Please
@@ -618,6 +657,7 @@ export default function Registration({
                         Choose a specialist to see their available times.
                       </div>
                     )}
+
                     <label className="field reason-field">
                       Reason for your visit{" "}
                       <span className="optional">(optional)</span>
@@ -631,6 +671,7 @@ export default function Registration({
                     </label>
                   </>
                 )}
+
                 {step === 2 && doctor && (
                   <>
                     <div className="form-section-title">
@@ -642,6 +683,7 @@ export default function Registration({
                         <p>Please check your details before confirming.</p>
                       </div>
                     </div>
+
                     {patient.data ? (
                       <p className="inline-notice">
                         Patient: {patient.data.name} ({patient.data.id})
@@ -662,6 +704,7 @@ export default function Registration({
                             Edit
                           </button>
                         </div>
+
                         <dl className="review-grid">
                           <div>
                             <dt>Patient name</dt>
@@ -688,6 +731,7 @@ export default function Registration({
                         </dl>
                       </div>
                     )}
+
                     <div className="review-section">
                       <div className="review-title">
                         <h3>
@@ -703,6 +747,7 @@ export default function Registration({
                           Edit
                         </button>
                       </div>
+
                       <dl className="review-grid">
                         <div>
                           <dt>Specialist</dt>
@@ -728,6 +773,7 @@ export default function Registration({
                         )}
                       </dl>
                     </div>
+
                     <label className="checkbox-label">
                       <input
                         type="checkbox"
@@ -744,12 +790,14 @@ export default function Registration({
                   </>
                 )}
               </motion.div>
+
               {error && (
                 <div className="form-error" role="alert">
                   <Info size={17} />
                   {error}
                 </div>
               )}
+
               <div className="form-actions">
                 <button
                   type="button"
@@ -767,6 +815,7 @@ export default function Registration({
                       ? "Back"
                       : "Back to home"}
                 </button>
+
                 <button
                   className="button button-primary"
                   type="submit"
@@ -790,6 +839,7 @@ export default function Registration({
                 </button>
               </div>
             </form>
+
             <div className="demo-notice">
               <Info size={15} />
               <span>
@@ -798,12 +848,14 @@ export default function Registration({
               </span>
             </div>
           </div>
+
           <aside className="booking-sidebar">
             <div className="booking-summary">
               <div className="summary-heading">
                 <CalendarDays size={19} />
                 <h3>Your appointment</h3>
               </div>
+
               {doctor ? (
                 <>
                   <div className="summary-doctor">
@@ -812,6 +864,7 @@ export default function Registration({
                     <p>{doctor.specialty}</p>
                     <span>{doctor.qualifications}</span>
                   </div>
+
                   <div className="summary-details">
                     <div>
                       <CalendarDays size={17} />
@@ -830,10 +883,12 @@ export default function Registration({
                       <span>Sahyadri Hospital, Pune</span>
                     </div>
                   </div>
+
                   <div className="summary-total">
                     <span>Consultation fee</span>
                     <strong>{currency(doctor.fee)}</strong>
                   </div>
+
                   <p className="summary-note">
                     <Check size={14} />
                     No online payment required
@@ -851,6 +906,7 @@ export default function Registration({
                 </div>
               )}
             </div>
+
             <div className="sidebar-reassurance">
               <ShieldCheck size={21} />
               <span>
@@ -887,15 +943,22 @@ export function RescheduleDialog({
   const [time, setTime] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
   const availability = useApi<Doctor[]>(
     date ? `/doctors?date=${encodeURIComponent(date)}` : null,
   );
-  const slots = availability.data?.find((d) => d.id === doctor.id)?.slots ?? [];
+
+  const slots =
+    availability.data?.find((d) => d.id === doctor.id)?.slots ?? [];
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+
     if (!slots.includes(time) || busy) return;
+
     setBusy(true);
     setError("");
+
     try {
       await onSave(date, time);
     } catch (error) {
@@ -905,6 +968,7 @@ export function RescheduleDialog({
       setBusy(false);
     }
   };
+
   return (
     <Modal
       title={scheduling ? "Schedule a follow-up" : "Find a better time"}
@@ -914,6 +978,7 @@ export function RescheduleDialog({
         {scheduling ? "Book" : "Reschedule"} {appointment.name}'s visit with{" "}
         {doctor.name}. All times are in IST.
       </p>
+
       <form onSubmit={submit}>
         <label className="field">
           Appointment date
@@ -930,14 +995,17 @@ export function RescheduleDialog({
             }}
           />
         </label>
+
         <div className="time-selection">
           <h3>Available appointments</h3>
+
           <LoadStatus
             loading={availability.loading}
             error={availability.error?.message}
             retry={availability.refresh}
             label="Checking available times"
           />
+
           <div className="time-options">
             {slots.map((slot) => (
               <button
@@ -954,15 +1022,18 @@ export function RescheduleDialog({
               </button>
             ))}
           </div>
+
           {availability.data && !slots.length && (
             <p className="inline-notice">No available times on this date.</p>
           )}
         </div>
+
         {error && (
           <div className="form-error" role="alert">
             {error}
           </div>
         )}
+
         <div className="modal-actions">
           <button
             type="button"
@@ -971,6 +1042,7 @@ export function RescheduleDialog({
           >
             {scheduling ? "Cancel" : "Keep current time"}
           </button>
+
           <button
             className="button button-primary"
             type="submit"
@@ -1009,10 +1081,13 @@ export function Confirmation({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState(false);
+
   const cancelled = appointment.status === "Cancelled";
   const endpoint = `/appointments/public/${appointment.id}`;
+
   const download = async () => {
     setDownloading(true);
+
     try {
       await downloadFile(`${endpoint}/pdf`);
       notify("Your appointment slip has been downloaded.");
@@ -1022,10 +1097,13 @@ export function Confirmation({
       setDownloading(false);
     }
   };
+
   const cancel = async () => {
     if (busy) return;
+
     setBusy(true);
     setError("");
+
     try {
       onUpdate(await api<Booking>(`${endpoint}/cancel`, { method: "POST" }));
       setDialog(null);
@@ -1036,6 +1114,7 @@ export function Confirmation({
       setBusy(false);
     }
   };
+
   return (
     <main className="confirmation-page page-background">
       <div className="confirmation-container">
@@ -1047,27 +1126,32 @@ export function Confirmation({
         >
           {cancelled ? <X size={34} /> : <Check size={34} />}
         </motion.div>
+
         <Eyebrow>
           {cancelled
             ? "PLANS CHANGE. WE UNDERSTAND."
             : "YOUR NEXT STEP IS TAKEN"}
         </Eyebrow>
+
         <h1>
           {cancelled
             ? "Your appointment is cancelled."
             : "You're all booked in."}
         </h1>
+
         <p className="confirmation-intro">
           {cancelled
             ? "You can book a new visit whenever you are ready."
             : `We're looking forward to caring for you, ${appointment.name.split(" ")[0]}.`}
         </p>
+
         <div className="confirmation-slip">
           <div className="slip-heading">
             <span>
               <strong>Sahyadri</strong>
               <span>MULTISPECIALITY HOSPITAL, PUNE</span>
             </span>
+
             <span
               className={`status-badge ${appointment.status.toLowerCase()}`}
             >
@@ -1075,6 +1159,7 @@ export function Confirmation({
               {appointment.status}
             </span>
           </div>
+
           <div className="slip-patient">
             <div>
               <span className="detail-label">PATIENT</span>
@@ -1084,6 +1169,7 @@ export function Confirmation({
                 {appointment.gender}
               </p>
             </div>
+
             <div>
               <span className="detail-label">YOUR PATIENT ID</span>
               <strong className="patient-id">{appointment.patientId}</strong>
@@ -1093,6 +1179,7 @@ export function Confirmation({
               <strong className="patient-id">{appointment.id}</strong>
             </div>
           </div>
+
           <div className="slip-doctor">
             <Avatar doctor={doctor} />
             <div>
@@ -1101,6 +1188,7 @@ export function Confirmation({
             </div>
             <BadgeCheck size={20} />
           </div>
+
           <div className="slip-details">
             <div>
               <CalendarDays size={19} />
@@ -1109,6 +1197,7 @@ export function Confirmation({
                 <strong>{displayDate(appointment.date, true)}</strong>
               </span>
             </div>
+
             <div>
               <Clock3 size={19} />
               <span>
@@ -1116,6 +1205,7 @@ export function Confirmation({
                 <strong>{displayTime(appointment.time)}</strong>
               </span>
             </div>
+
             <div>
               <Stethoscope size={19} />
               <span>
@@ -1124,6 +1214,7 @@ export function Confirmation({
               </span>
             </div>
           </div>
+
           {!cancelled && (
             <div className="slip-reminder">
               <Info size={17} />
@@ -1134,6 +1225,7 @@ export function Confirmation({
             </div>
           )}
         </div>
+
         <div className="confirmation-actions">
           <button
             className="button button-primary"
@@ -1147,6 +1239,7 @@ export function Confirmation({
             )}
             Download appointment slip
           </button>
+
           <a
             className="button button-outline"
             href={apiUrl(`${endpoint}/pdf?inline=true`)}
@@ -1157,6 +1250,7 @@ export function Confirmation({
             Print
           </a>
         </div>
+
         {appointment.status === "Scheduled" && (
           <div className="appointment-management">
             <button onClick={() => setDialog("reschedule")}>
@@ -1168,6 +1262,7 @@ export function Confirmation({
             </button>
           </div>
         )}
+
         {accessKey && (
           <div className="private-key-panel">
             <h2>Save your booking access code</h2>
@@ -1175,6 +1270,7 @@ export function Confirmation({
               Keep this code and your patient ID safe. It is shown only once and
               lets you view, change, or cancel your bookings from any device.
             </p>
+
             <label className="field">
               Booking access code
               <input
@@ -1186,7 +1282,12 @@ export function Confirmation({
             </label>
           </div>
         )}
-        <NotificationList notifications={notifications} onRefresh={onRefresh} />
+
+        <NotificationList
+          notifications={notifications}
+          onRefresh={onRefresh}
+        />
+
         <button
           className="subtle-button back-home"
           onClick={() => navigate("/my-appointments")}
@@ -1194,6 +1295,7 @@ export function Confirmation({
           Manage my bookings
           <ArrowRight size={16} />
         </button>
+
         <button
           className="subtle-button back-home"
           onClick={() => navigate("/")}
@@ -1201,6 +1303,7 @@ export function Confirmation({
           <ArrowLeft size={16} />
           Back to home
         </button>
+
         {dialog === "reschedule" && (
           <RescheduleDialog
             appointment={appointment}
@@ -1213,11 +1316,13 @@ export function Confirmation({
                   body: { date, time },
                 }),
               );
+
               setDialog(null);
               notify("Your appointment has been rescheduled.");
             }}
           />
         )}
+
         {dialog === "cancel" && (
           <Modal
             title="Cancel this appointment?"
@@ -1228,11 +1333,13 @@ export function Confirmation({
               {displayDate(appointment.date)} at {displayTime(appointment.time)}{" "}
               will be cancelled. You can book another visit at any time.
             </p>
+
             {error && (
               <div className="form-error" role="alert">
                 {error}
               </div>
             )}
+
             <div className="modal-actions">
               <button
                 className="button button-outline"
@@ -1240,6 +1347,7 @@ export function Confirmation({
               >
                 Keep appointment
               </button>
+
               <button
                 className="button button-danger"
                 onClick={cancel}
@@ -1261,6 +1369,7 @@ const eventLabel: Record<string, string> = {
   rescheduled: "Reschedule confirmation",
   cancelled: "Cancellation confirmation",
 };
+
 export const notificationLabel: Record<string, string> = {
   pending: "Sending",
   processing: "Sending",
@@ -1270,6 +1379,7 @@ export const notificationLabel: Record<string, string> = {
   failed: "Not sent",
   unknown: "Not confirmed",
 };
+
 const visibleStatuses = new Set([
   "pending",
   "processing",
@@ -1288,7 +1398,9 @@ function NotificationList({
   const shown = notifications.filter((item) =>
     visibleStatuses.has(item.status),
   );
+
   if (!shown.length) return null;
+
   return (
     <section className="notification-list" aria-label="Confirmation messages">
       <div className="review-title">
@@ -1297,6 +1409,7 @@ function NotificationList({
           Refresh
         </button>
       </div>
+
       <ul>
         {shown.map((item) => (
           <li key={item.id}>
@@ -1320,24 +1433,60 @@ export function PatientAppointments({
   const session = useApi<PatientSummary | null>("/patients/access");
   const [page, setPage] = useState(1);
   const [patientId, setPatientId] = useState("");
-  const [accessKey, setAccessKey] = useState("");
+  const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
   const bookings = useApi<Page<Booking>>(
     session.data ? `/patients/access/appointments?page=${page}` : null,
   );
-  const signIn = async (event: FormEvent) => {
+
+  const requestCode = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBusy(true);
     setError("");
+
     try {
       await wakeService();
+
+      await api("/patients/access/request-otp", {
+        body: {
+          patientId: patientId.trim(),
+          email: email.trim(),
+        },
+      });
+
+      setOtpSent(true);
+      setOtp("");
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verifyCode = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+
+    try {
+      await wakeService();
+
       session.replace(
-        await api<PatientSummary>("/patients/access", {
-          body: { patientId: patientId.trim(), accessKey: accessKey.trim() },
+        await api<PatientSummary>("/patients/access/verify-otp", {
+          body: {
+            patientId: patientId.trim(),
+            code: otp.trim(),
+          },
         }),
       );
-      setAccessKey("");
+
+      setOtp("");
+      setEmail("");
+      setOtpSent(false);
       setPage(1);
     } catch (error) {
       setError(errorMessage(error));
@@ -1345,9 +1494,11 @@ export function PatientAppointments({
       setBusy(false);
     }
   };
+
   const signOut = async () => {
     setBusy(true);
     setError("");
+
     try {
       await api("/patients/access/logout", { method: "POST" });
       session.replace(null);
@@ -1357,6 +1508,7 @@ export function PatientAppointments({
       setBusy(false);
     }
   };
+
   return (
     <main className="registration-page page-background">
       <div className="container registration-container">
@@ -1365,11 +1517,13 @@ export function PatientAppointments({
           <h1>My bookings</h1>
           <p>Review your visits, make a change, or book a follow-up.</p>
         </div>
+
         {error && (
           <p className="form-error" role="alert">
             {error}
           </p>
         )}
+
         {session.loading || (session.error && session.error.status !== 401) ? (
           <LoadStatus
             loading={session.loading}
@@ -1383,6 +1537,7 @@ export function PatientAppointments({
                 <h2>{session.data.name}</h2>
                 <p>Patient ID: {session.data.id}</p>
               </div>
+
               <div className="row-actions">
                 <button
                   className="button button-outline"
@@ -1391,6 +1546,7 @@ export function PatientAppointments({
                 >
                   Sign out
                 </button>
+
                 <button
                   className="button button-primary"
                   onClick={() => navigate("/register?returning=1")}
@@ -1400,11 +1556,13 @@ export function PatientAppointments({
                 </button>
               </div>
             </div>
+
             <LoadStatus
               loading={bookings.loading}
               error={bookings.error?.message}
               retry={bookings.refresh}
             />
+
             {bookings.data &&
               (bookings.data.items.length ? (
                 <div className="workspace-table-wrap">
@@ -1418,6 +1576,7 @@ export function PatientAppointments({
                           <th>Booking</th>
                         </tr>
                       </thead>
+
                       <tbody>
                         {bookings.data.items.map(
                           ({ appointment: a, doctor: d }) => (
@@ -1428,12 +1587,14 @@ export function PatientAppointments({
                                   {d.specialty}
                                 </span>
                               </td>
+
                               <td>
                                 {displayDate(a.date)}
                                 <span className="table-secondary">
                                   {displayTime(a.time)}
                                 </span>
                               </td>
+
                               <td>
                                 <span
                                   className={`status-badge ${a.status.toLowerCase()}`}
@@ -1441,6 +1602,7 @@ export function PatientAppointments({
                                   {a.status}
                                 </span>
                               </td>
+
                               <td>
                                 <button
                                   className="text-link"
@@ -1458,6 +1620,7 @@ export function PatientAppointments({
                       </tbody>
                     </table>
                   </div>
+
                   <Pager {...bookings.data} onChange={setPage} />
                 </div>
               ) : (
@@ -1470,20 +1633,26 @@ export function PatientAppointments({
         ) : (
           <form
             className="workspace-form-panel patient-access-form"
-            onSubmit={signIn}
+            onSubmit={otpSent ? verifyCode : requestCode}
           >
             <div className="form-section-title">
               <span className="form-title-icon">
                 <ShieldCheck size={21} />
               </span>
+
               <div>
-                <h2>Open your appointments</h2>
+                <h2>
+                  {otpSent ? "Verify your email" : "Open your appointments"}
+                </h2>
+
                 <p>
-                  Use the patient ID and booking access code shown when you
-                  registered.
+                  {otpSent
+                    ? "Enter the 6-digit verification code sent to your registered email address."
+                    : "Enter your patient ID and registered email. We'll send you a secure login code."}
                 </p>
               </div>
             </div>
+
             <div className="form-fields">
               <label className="field full-width">
                 Patient ID
@@ -1493,35 +1662,87 @@ export function PatientAppointments({
                   value={patientId}
                   onChange={(e) => setPatientId(e.target.value)}
                   autoComplete="username"
+                  readOnly={otpSent}
                 />
               </label>
-              <label className="field full-width">
-                Booking access code
-                <input
-                  type="password"
-                  required
-                  minLength={43}
-                  maxLength={43}
-                  value={accessKey}
-                  onChange={(e) => setAccessKey(e.target.value)}
-                  autoComplete="current-password"
-                />
-              </label>
+
+              {!otpSent ? (
+                <label className="field full-width">
+                  Registered email address
+                  <input
+                    type="email"
+                    required
+                    maxLength={150}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
+                    placeholder="Enter your registered email"
+                  />
+                </label>
+              ) : (
+                <label className="field full-width">
+                  6-digit verification code
+                  <input
+                    type="text"
+                    required
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    minLength={6}
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) =>
+                      setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                    }
+                    autoComplete="one-time-code"
+                    placeholder="Enter OTP"
+                    autoFocus
+                  />
+                </label>
+              )}
             </div>
+
+            {otpSent && (
+              <p className="table-secondary">
+                If the details match, a verification code has been sent. The
+                code expires in 5 minutes.
+              </p>
+            )}
+
             <div className="form-actions">
               <button
                 type="button"
                 className="subtle-button"
-                onClick={() => navigate("/register")}
+                disabled={busy}
+                onClick={() => {
+                  if (otpSent) {
+                    setOtpSent(false);
+                    setOtp("");
+                    setError("");
+                  } else {
+                    navigate("/register");
+                  }
+                }}
               >
-                Register a new patient
+                {otpSent ? "Change details" : "Register a new patient"}
               </button>
+
               <button
                 type="submit"
                 className="button button-primary"
-                disabled={busy}
+                disabled={
+                  busy ||
+                  !patientId.trim() ||
+                  (!otpSent && !email.trim()) ||
+                  (otpSent && otp.length !== 6)
+                }
               >
-                {busy ? "Opening..." : "Open my bookings"}
+                {busy
+                  ? otpSent
+                    ? "Verifying..."
+                    : "Sending code..."
+                  : otpSent
+                    ? "Verify and open bookings"
+                    : "Send verification code"}
                 <ArrowRight size={16} />
               </button>
             </div>
